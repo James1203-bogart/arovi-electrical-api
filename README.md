@@ -104,3 +104,4 @@ monitoring, backups, and inquiry-notification handling.
 Name, email, service, and message are required. The API validates field lengths
 and email format, and checks that the requested service exists in the catalog
 before saving an inquiry.
+# arovi-web
