@@ -101,8 +101,8 @@ monitoring, backups, and inquiry-notification handling.
 - `POST /api/admin/board/tasks/delete` — delete a task with `{"taskId":1}`.
   Board endpoints require a valid admin session.
 
-Name, email, service, and message are required. The API validates field lengths
-and email format, and checks that the requested service exists in the catalog
-before saving an inquiry.
+Name, email, service, and message are required. The service is free text and
+does not need to match an entry in the service catalog. The API validates field
+lengths and email format before saving an inquiry.
 # arovi-web
 # arovi-web
