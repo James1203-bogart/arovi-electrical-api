@@ -4,5 +4,7 @@
 
 #include <drogon/drogon.h>
 
+#include <memory>
+
 void registerHealthRoutes(drogon::HttpAppFramework &app,
-                          HealthController &controller);
+                          const std::shared_ptr<HealthController> &controller);

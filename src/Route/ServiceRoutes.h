@@ -4,5 +4,7 @@
 
 #include <drogon/drogon.h>
 
+#include <memory>
+
 void registerServiceRoutes(drogon::HttpAppFramework &app,
-                           ServiceController &controller);
+                           const std::shared_ptr<ServiceController> &controller);

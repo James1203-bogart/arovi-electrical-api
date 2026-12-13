@@ -257,8 +257,8 @@ HttpResponsePtr adminAccessError(const HttpRequestPtr &request,
     registerAuthRoutes(app, authController);
     registerInquiryRoutes(app, inquiryController);
     registerBoardRoutes(app, boardController);
-    registerServiceRoutes(app, *serviceController);
-    registerHealthRoutes(app, *healthController);
+    registerServiceRoutes(app, serviceController);
+    registerHealthRoutes(app, healthController);
 
     auto &app = drogon::app();
 
