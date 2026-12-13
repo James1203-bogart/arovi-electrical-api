@@ -1,5 +1,6 @@
 #include "admin_auth.h"
 #include "board_store.h"
+#include "environment.h"
 #include "inquiry_store.h"
 
 #include <drogon/drogon.h>
@@ -9,8 +10,6 @@
 #include <cctype>
 #include <cstdint>
 #include <cstdlib>
-#include <fstream>
-#include <filesystem>
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -45,6 +44,17 @@ constexpr Service services[] = {
      {"Assessing existing buildings to diagnose electrical faults or determine whether wiring can support new equipment.",
       "Performing insulation-resistance testing and routine load assessments to support commercial facility maintenance and compliance with the Philippine Electrical Code (PEC)."}},
 };
+
+std::string trim(std::string value)
+{
+    const auto first = std::find_if_not(value.begin(), value.end(), [](unsigned char character) {
+        return std::isspace(character) != 0;
+    });
+    const auto last = std::find_if_not(value.rbegin(), value.rend(), [](unsigned char character) {
+        return std::isspace(character) != 0;
+    }).base();
+    return first < last ? std::string(first, last) : std::string{};
+}
 
 Json::Value errorBody(const std::string &message)
 {
@@ -124,93 +134,6 @@ bool validEmail(const std::string &email)
            email.find('.', at) != std::string::npos;
 }
 
-std::string trim(std::string value)
-{
-    const auto first = std::find_if_not(value.begin(), value.end(), [](unsigned char character) {
-        return std::isspace(character) != 0;
-    });
-    const auto last = std::find_if_not(value.rbegin(), value.rend(), [](unsigned char character) {
-        return std::isspace(character) != 0;
-    }).base();
-    return first < last ? std::string(first, last) : std::string{};
-}
-
-void loadDotEnv()
-{
-    std::ifstream file(".env");
-    if (!file.is_open())
-    {
-        std::error_code error;
-        const bool exists = std::filesystem::exists(".env", error);
-        if (error)
-        {
-            throw std::runtime_error("Could not check whether the .env file exists.");
-        }
-        if (exists)
-        {
-            throw std::runtime_error("Could not read the .env file.");
-        }
-        return;
-    }
-
-    std::string line;
-    std::size_t lineNumber = 0;
-    while (std::getline(file, line))
-    {
-        ++lineNumber;
-        auto entry = trim(line);
-        if (entry.empty() || entry.front() == '#')
-        {
-            continue;
-        }
-        if (entry.rfind("export ", 0) == 0)
-        {
-            entry = trim(entry.substr(7));
-        }
-
-        const auto separator = entry.find('=');
-        if (separator == std::string::npos)
-        {
-            throw std::runtime_error(".env line " + std::to_string(lineNumber) +
-                                     " must use KEY=VALUE format.");
-        }
-
-        const auto key = trim(entry.substr(0, separator));
-        auto value = trim(entry.substr(separator + 1));
-        const bool validKey = !key.empty() &&
-                              (std::isalpha(static_cast<unsigned char>(key.front())) ||
-                               key.front() == '_') &&
-                              std::all_of(key.begin() + 1, key.end(), [](unsigned char character) {
-                                  return std::isalnum(character) || character == '_';
-                              });
-        if (!validKey)
-        {
-            throw std::runtime_error(".env line " + std::to_string(lineNumber) +
-                                     " has an invalid variable name.");
-        }
-
-        if (!value.empty() && (value.front() == '"' || value.front() == '\''))
-        {
-            if (value.size() < 2 || value.back() != value.front())
-            {
-                throw std::runtime_error(".env line " + std::to_string(lineNumber) +
-                                         " has an unmatched quote.");
-            }
-            value = value.substr(1, value.size() - 2);
-        }
-
-        if (setenv(key.c_str(), value.c_str(), 0) != 0)
-        {
-            throw std::runtime_error("Could not load a variable from the .env file.");
-        }
-    }
-
-    if (file.bad())
-    {
-        throw std::runtime_error("Could not read the .env file completely.");
-    }
-}
-
 void setAdminSessionCookie(const HttpResponsePtr &response,
                            const std::string &sessionToken,
                            bool secureCookie)
@@ -233,12 +156,6 @@ void clearAdminSessionCookie(const HttpResponsePtr &response, bool secureCookie)
         cookie += "; Secure";
     }
     response->addHeader("Set-Cookie", cookie);
-}
-
-std::string environmentValue(const char *name, const std::string &fallback)
-{
-    const char *value = std::getenv(name);
-    return value && *value ? std::string(value) : fallback;
 }
 
 HttpResponsePtr adminAccessError(const HttpRequestPtr &request,
@@ -300,7 +217,12 @@ int main()
         return 1;
     }
 
-    const auto databasePath = environmentValue("AROVI_DATABASE_PATH", "data/inquiries.sqlite3");
+    const auto databaseUrl = environmentValue("AROVI_DATABASE_URL");
+    if (databaseUrl.empty())
+    {
+        std::cerr << "AROVI_DATABASE_URL is required. Set it in the private API .env file.\n";
+        return 1;
+    }
     const auto port = std::stoi(environmentValue("PORT", "8080"));
     std::shared_ptr<AdminAuth> adminAuth;
     try
@@ -316,8 +238,18 @@ int main()
         return 1;
     }
 
-    auto inquiryStore = std::make_shared<InquiryStore>(databasePath);
-    auto boardStore = std::make_shared<BoardStore>(databasePath);
+    std::shared_ptr<InquiryStore> inquiryStore;
+    std::shared_ptr<BoardStore> boardStore;
+    try
+    {
+        inquiryStore = std::make_shared<InquiryStore>(databaseUrl);
+        boardStore = std::make_shared<BoardStore>(databaseUrl);
+    }
+    catch (const std::exception &error)
+    {
+        std::cerr << "Could not initialize Supabase database: " << error.what() << '\n';
+        return 1;
+    }
     const bool secureCookie = environmentValue("AROVI_COOKIE_SECURE", "0") == "1";
     if (!adminAuth->configured())
     {

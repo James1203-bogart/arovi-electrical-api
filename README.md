@@ -1,6 +1,6 @@
 # Arovi Electrical Engineering API
 
-C++17 REST API built with Drogon and SQLite. The React website is in the
+C++17 REST API built with Drogon and PostgreSQL (Supabase). The React website is in the
 [`arovi-web`](../arovi-web) folder.
 
 ## Requirements
@@ -9,12 +9,13 @@ C++17 REST API built with Drogon and SQLite. The React website is in the
 - C++17 compiler
 - Drogon
 - OpenSSL
-- SQLite3
+- PostgreSQL client library (`libpq`)
+- SQLite3 (only for importing the existing local database)
 
 On macOS with Homebrew, install the build dependencies with:
 
 ```sh
-brew install cmake drogon openssl@3
+brew install cmake drogon openssl@3 libpq
 ```
 
 Admin sign-in uses OpenSSL for password hashing and secure session tokens.
@@ -34,35 +35,53 @@ cmake -S . -B build -DCMAKE_OSX_SYSROOT=/Library/Developer/CommandLineTools/SDKs
 cmake --build build
 ```
 
-The API reads a `.env` file from the project root on startup. Add your admin
-username and a unique password of at least 15 characters there. Keep the file
-private; it is ignored by Git. Existing shell environment variables take
-precedence over values in `.env`.
+The API reads a `.env` file from the project root on startup. Add your Supabase
+PostgreSQL connection URL and admin credentials there. Keep the file private;
+it is ignored by Git. Existing shell environment variables take precedence
+over values in `.env`.
 
 ```sh
 AROVI_ADMIN_USERNAME=your-admin-username
 AROVI_ADMIN_PASSWORD=your-unique-password-with-15-or-more-characters
+AROVI_DATABASE_URL=postgresql://postgres.PROJECT_REF:URL_ENCODED_PASSWORD@aws-0-ap-northeast-2.pooler.supabase.com:6543/postgres?sslmode=require
 ```
 
-Restrict the file to your account, then build and start the API from the project
-root:
+Use the Supabase pooler connection details for the project, URL-encode special
+characters in the database password, and require TLS with `sslmode=require`.
+Do not commit or share the connection URL. The example configuration is in
+[`.env.example`](./.env.example).
+
+Before switching over, stop the API and import the local SQLite inquiries and
+project board into an empty Supabase database:
 
 ```sh
 chmod 600 .env
 cmake --build build --parallel
+./build/migrate-sqlite-to-supabase
+```
+
+The migration tool preserves IDs and timestamps for inquiries, phases, and
+tasks, and refuses to import when the Supabase tables already contain data.
+Review its imported record counts before starting the API.
+
+Start the API from the project root:
+
+```sh
 ./build/arovi-api
 ```
 
-The API will still serve public endpoints if the admin variables are unset, but
-admin sign-in will return `503` until both are configured. Admin sessions use an
-HttpOnly, SameSite=Strict cookie, expire after eight hours, and are limited to
-five failed sign-in attempts per IP address per 15 minutes. Set
+`AROVI_DATABASE_URL` is required. The API creates the required tables and
+indexes in the Supabase `public` schema on startup. The existing SQLite
+database is kept locally as a backup and is not used after the switch.
+
+Admin sign-in will return `503` until admin credentials are configured. Admin
+sessions use an HttpOnly, SameSite=Strict cookie, expire after eight hours, and
+are limited to five failed sign-in attempts per IP address per 15 minutes. Set
 `AROVI_COOKIE_SECURE=1` when serving the API over HTTPS.
 
 The API listens on `http://127.0.0.1:8080` for local development. Set `PORT` to
-change the port and `AROVI_DATABASE_PATH` to change the SQLite database
-location. By default, inquiries are stored in `data/inquiries.sqlite3`.
-Inquiries are stored locally; this starter does not send email notifications.
+change the port. Inquiry and board data are stored in Supabase; this starter
+does not send email notifications.
 For production, deploy behind a reverse proxy and configure appropriate
 monitoring, backups, and inquiry-notification handling.
 
@@ -103,7 +122,7 @@ monitoring, backups, and inquiry-notification handling.
 
 Name, email, service, and message are required. The service is free text and
 does not need to match an entry in the service catalog. The API validates field
-lengths and email format before saving an inquiry.
+lengths and email format before saving an inquiry to Supabase.
 # arovi-web
 # arovi-web
 # arovi-api
