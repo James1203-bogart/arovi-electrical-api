@@ -1,12 +1,13 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
 #include <vector>
 
-struct sqlite3;
+class PostgresConnection;
 
 struct BoardTask
 {
@@ -29,7 +30,7 @@ struct BoardPhase
 class BoardStore
 {
   public:
-    explicit BoardStore(const std::string &databasePath);
+    explicit BoardStore(const std::string &connectionString);
     ~BoardStore();
 
     BoardStore(const BoardStore &) = delete;
@@ -46,6 +47,6 @@ class BoardStore
     bool deleteTask(std::int64_t taskId);
 
   private:
-    sqlite3 *database_{nullptr};
+    std::unique_ptr<PostgresConnection> database_;
     std::mutex mutex_;
 };

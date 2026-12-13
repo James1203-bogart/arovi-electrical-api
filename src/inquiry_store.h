@@ -1,11 +1,12 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
 
-struct sqlite3;
+class PostgresConnection;
 
 struct Inquiry
 {
@@ -21,7 +22,7 @@ struct Inquiry
 class InquiryStore
 {
   public:
-    explicit InquiryStore(const std::string &databasePath);
+    explicit InquiryStore(const std::string &connectionString);
     ~InquiryStore();
 
     InquiryStore(const InquiryStore &) = delete;
@@ -35,6 +36,6 @@ class InquiryStore
     std::vector<Inquiry> listRecent();
 
   private:
-    sqlite3 *database_{nullptr};
+    std::unique_ptr<PostgresConnection> database_;
     std::mutex mutex_;
 };
