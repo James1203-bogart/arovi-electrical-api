@@ -35,7 +35,7 @@ void InquiryRepository::save(const std::string &name,
         {name, email, phone, service, message});
 }
 
-std::vector<Inquiry> InquiryStore::listRecent()
+std::vector<Inquiry> InquiryRepository::listRecent()
 {
     std::lock_guard<std::mutex> lock(mutex_);
     const auto result = database_->execute(
