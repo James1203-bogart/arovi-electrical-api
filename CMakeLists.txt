@@ -46,12 +46,6 @@ add_executable(arovi-api
     src/Route/InquiryRoutes.cc
     src/Route/ServiceRoutes.cc
 
-    src/admin_auth.cc
-    src/board_store.cc
-    src/environment.cc
-    src/main.cc
-    src/inquiry_store.cc
-    src/postgres_connection.cc
 
 )
 target_include_directories(arovi-api PRIVATE src ${AROVI_POSTGRESQL_INCLUDE_DIR})
@@ -73,16 +67,6 @@ target_link_libraries(migrate-sqlite-to-supabase PRIVATE
     ${AROVI_SQLITE_LIBRARY}
 )
 
-target_include_directories(arovi-api PRIVATE src ${AROVI_POSTGRESQL_INCLUDE_DIR})
-target_link_libraries(arovi-api PRIVATE Drogon::Drogon OpenSSL::Crypto ${AROVI_POSTGRESQL_LIBRARY})
-
-add_executable(migrate-sqlite-to-supabase
-    src/environment.cc
-    src/migrate_sqlite_to_postgres.cc
-    src/postgres_connection.cc
-)
-target_include_directories(migrate-sqlite-to-supabase PRIVATE src ${AROVI_POSTGRESQL_INCLUDE_DIR} ${AROVI_SQLITE_INCLUDE_DIR})
-target_link_libraries(migrate-sqlite-to-supabase PRIVATE ${AROVI_POSTGRESQL_LIBRARY} ${AROVI_SQLITE_LIBRARY})
 
 
 if(APPLE)

@@ -1,10 +1,6 @@
 # Arovi Electrical Engineering API
 
-<<<<<<< HEAD
-C++17 REST API built with Drogon and PostgreSQL (Supabase). The React website is in the
-=======
 C++17 REST API built with Drogon and Supabase PostgreSQL. The React website is in the
->>>>>>> 4918dbf (additionals)
 [`arovi-web`](../arovi-web) folder.
 
 ## Source organization
@@ -23,11 +19,7 @@ C++17 REST API built with Drogon and Supabase PostgreSQL. The React website is i
 - Drogon
 - OpenSSL
 - PostgreSQL client library (`libpq`)
-<<<<<<< HEAD
-- SQLite3 (only for importing the existing local database)
-=======
 - SQLite3 (used only to import existing local data)
->>>>>>> 4918dbf (additionals)
 
 On macOS with Homebrew, install the build dependencies with:
 
@@ -52,17 +44,10 @@ cmake -S . -B build -DCMAKE_OSX_SYSROOT=/Library/Developer/CommandLineTools/SDKs
 cmake --build build
 ```
 
-<<<<<<< HEAD
-The API reads a `.env` file from the project root on startup. Add your Supabase
-PostgreSQL connection URL and admin credentials there. Keep the file private;
-it is ignored by Git. Existing shell environment variables take precedence
-over values in `.env`.
-=======
 The API reads a private `.env` file from the project root. Add your Supabase
 connection URL and admin credentials there. Keep the file private and use
 URL-encoding for special characters in the database password. Existing shell
 environment variables take precedence over values in `.env`.
->>>>>>> 4918dbf (additionals)
 
 ```sh
 AROVI_ADMIN_USERNAME=your-admin-username
@@ -70,18 +55,8 @@ AROVI_ADMIN_PASSWORD=your-unique-password-with-15-or-more-characters
 AROVI_DATABASE_URL=postgresql://postgres.PROJECT_REF:URL_ENCODED_PASSWORD@aws-0-ap-northeast-2.pooler.supabase.com:6543/postgres?sslmode=require
 ```
 
-<<<<<<< HEAD
-Use the Supabase pooler connection details for the project, URL-encode special
-characters in the database password, and require TLS with `sslmode=require`.
-Do not commit or share the connection URL. The example configuration is in
-[`.env.example`](./.env.example).
-
-Before switching over, stop the API and import the local SQLite inquiries and
-project board into an empty Supabase database:
-=======
 Restrict the file to your account. Build the API and migrate existing local
 SQLite data into an empty Supabase database:
->>>>>>> 4918dbf (additionals)
 
 ```sh
 chmod 600 .env
@@ -89,15 +64,9 @@ cmake --build build --parallel
 ./build/migrate-sqlite-to-supabase
 ```
 
-<<<<<<< HEAD
-The migration tool preserves IDs and timestamps for inquiries, phases, and
-tasks, and refuses to import when the Supabase tables already contain data.
-Review its imported record counts before starting the API.
-=======
 The migration tool preserves inquiry, phase, and task IDs and timestamps. It
 stops if any destination table already contains records. Keep the SQLite
 database as a backup.
->>>>>>> 4918dbf (additionals)
 
 Start the API from the project root:
 
@@ -105,31 +74,22 @@ Start the API from the project root:
 ./build/arovi-api
 ```
 
-<<<<<<< HEAD
-`AROVI_DATABASE_URL` is required. The API creates the required tables and
-indexes in the Supabase `public` schema on startup. The existing SQLite
-database is kept locally as a backup and is not used after the switch.
+`AROVI_DATABASE_URL` is required; if it is missing or Supabase cannot be
+reached, the API exits instead of falling back to SQLite. The API initializes
+the required tables and indexes in Supabase on startup and enables row-level
+security without granting public table access. The API uses the PostgreSQL
+connection for both inquiry submissions and admin inquiry listings; listing
+inquiries additionally requires an authenticated admin session.
 
-Admin sign-in will return `503` until admin credentials are configured. Admin
-sessions use an HttpOnly, SameSite=Strict cookie, expire after eight hours, and
-are limited to five failed sign-in attempts per IP address per 15 minutes. Set
-`AROVI_COOKIE_SECURE=1` when serving the API over HTTPS.
-
-The API listens on `http://127.0.0.1:8080` for local development. Set `PORT` to
-change the port. Inquiry and board data are stored in Supabase; this starter
-does not send email notifications.
-=======
-`AROVI_DATABASE_URL` is required. The API initializes the required tables and
-indexes in Supabase on startup. Admin sign-in will return `503` until admin
-credentials are configured. Admin sessions use an
+Admin sign-in will return `503` until admin credentials are configured. Admin sessions use an
 HttpOnly, SameSite=Strict cookie, expire after eight hours, and are limited to
 five failed sign-in attempts per IP address per 15 minutes. Set
 `AROVI_COOKIE_SECURE=1` when serving the API over HTTPS.
 
-The API listens on `http://127.0.0.1:8080` for local development. Set `PORT` to
-change the port. Inquiry and project-board data are stored in Supabase. This
-starter does not send email notifications.
->>>>>>> 4918dbf (additionals)
+The API listens on `http://127.0.0.1:8080` for local development. For a hosted
+API, configure `AROVI_LISTEN_ADDRESS=0.0.0.0`; set `PORT` to the port supplied
+by the hosting provider. Inquiry and project-board data are stored in
+Supabase. This starter does not send email notifications.
 For production, deploy behind a reverse proxy and configure appropriate
 monitoring, backups, and inquiry-notification handling.
 
@@ -168,15 +128,8 @@ monitoring, backups, and inquiry-notification handling.
 - `POST /api/admin/board/tasks/delete` — delete a task with `{"taskId":1}`.
   Board endpoints require a valid admin session.
 
-<<<<<<< HEAD
-Name, email, service, and message are required. The service is free text and
-does not need to match an entry in the service catalog. The API validates field
-lengths and email format before saving an inquiry to Supabase.
-=======
 Name, email, service, and message are required. The service is free text. The
 API validates field lengths and email format before saving an inquiry to
 Supabase.
->>>>>>> 4918dbf (additionals)
 # arovi-web
 # arovi-web
-# arovi-api

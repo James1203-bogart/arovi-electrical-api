@@ -108,4 +108,7 @@ void initializePostgresSchema(PostgresConnection &connection)
         "due_date TEXT NOT NULL DEFAULT '',"
         "created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
         ");");
+    connection.execute("ALTER TABLE public.inquiries ENABLE ROW LEVEL SECURITY;");
+    connection.execute("ALTER TABLE public.board_phases ENABLE ROW LEVEL SECURITY;");
+    connection.execute("ALTER TABLE public.board_tasks ENABLE ROW LEVEL SECURITY;");
 }
