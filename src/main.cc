@@ -1,19 +1,37 @@
+
+#include "Base/Environment.h"
+#include "Controller/AuthController.h"
+#include "Controller/BoardController.h"
+#include "Controller/HealthController.h"
+#include "Controller/InquiryController.h"
+#include "Controller/ServiceController.h"
+#include "Repository/BoardRepository.h"
+#include "Repository/InquiryRepository.h"
+#include "Route/AuthRoutes.h"
+#include "Route/BoardRoutes.h"
+#include "Route/HealthRoutes.h"
+#include "Route/InquiryRoutes.h"
+#include "Route/ServiceRoutes.h"
+
 #include "admin_auth.h"
 #include "board_store.h"
 #include "environment.h"
 #include "inquiry_store.h"
 
+
 #include <drogon/drogon.h>
 
-#include <algorithm>
-#include <array>
-#include <cctype>
 #include <cstdint>
+
+=======
 #include <cstdlib>
+
 #include <iostream>
 #include <memory>
 #include <stdexcept>
-#include <string>
+
+
+int main()
 
 namespace
 {
@@ -138,75 +156,6 @@ void setAdminSessionCookie(const HttpResponsePtr &response,
                            const std::string &sessionToken,
                            bool secureCookie)
 {
-    auto cookie = std::string(kAdminSessionCookie) + "=" + sessionToken +
-                  "; Path=/api/admin; HttpOnly; SameSite=Strict; Max-Age=28800";
-    if (secureCookie)
-    {
-        cookie += "; Secure";
-    }
-    response->addHeader("Set-Cookie", cookie);
-}
-
-void clearAdminSessionCookie(const HttpResponsePtr &response, bool secureCookie)
-{
-    auto cookie = std::string(kAdminSessionCookie) +
-                  "=; Path=/api/admin; HttpOnly; SameSite=Strict; Max-Age=0";
-    if (secureCookie)
-    {
-        cookie += "; Secure";
-    }
-    response->addHeader("Set-Cookie", cookie);
-}
-
-HttpResponsePtr adminAccessError(const HttpRequestPtr &request,
-                                 const std::shared_ptr<AdminAuth> &adminAuth)
-{
-    if (!adminAuth->configured())
-    {
-        return jsonResponse(errorBody("Admin login is not configured."),
-                            drogon::k503ServiceUnavailable);
-    }
-    if (!adminAuth->isValidSession(request->getCookie(kAdminSessionCookie)))
-    {
-        return jsonResponse(errorBody("Authentication required."),
-                            drogon::k401Unauthorized);
-    }
-    return nullptr;
-}
-
-Json::Value boardResponse(const std::vector<BoardPhase> &phases)
-{
-    Json::Value body(Json::objectValue);
-    Json::Value phaseList(Json::arrayValue);
-    for (const auto &phase : phases)
-    {
-        Json::Value phaseItem;
-        phaseItem["id"] = Json::Int64(phase.id);
-        phaseItem["name"] = phase.name;
-        phaseItem["position"] = phase.position;
-
-        Json::Value taskList(Json::arrayValue);
-        for (const auto &task : phase.tasks)
-        {
-            Json::Value taskItem;
-            taskItem["id"] = Json::Int64(task.id);
-            taskItem["phaseId"] = Json::Int64(task.phaseId);
-            taskItem["title"] = task.title;
-            taskItem["description"] = task.description;
-            taskItem["dueDate"] = task.dueDate;
-            taskItem["createdAt"] = task.createdAt;
-            taskList.append(taskItem);
-        }
-        phaseItem["tasks"] = taskList;
-        phaseList.append(phaseItem);
-    }
-    body["phases"] = phaseList;
-    return body;
-}
-}
-
-int main()
-{
     try
     {
         loadDotEnv();
@@ -216,6 +165,38 @@ int main()
         std::cerr << "Could not load .env: " << error.what() << '\n';
         return 1;
     }
+ 
+
+    const auto databaseUrl = environmentValue("AROVI_DATABASE_URL");
+    if (databaseUrl.empty())
+
+    response->addHeader("Set-Cookie", cookie);
+}
+
+HttpResponsePtr adminAccessError(const HttpRequestPtr &request,
+                                 const std::shared_ptr<AdminAuth> &adminAuth)
+{
+    if (!adminAuth->configured())
+    {
+        std::cerr << "AROVI_DATABASE_URL is required. Set it in the private API .env file.\n";
+        return 1;
+    }
+
+    int port = 8080;
+    try
+    {
+        port = std::stoi(environmentValue("PORT", "8080"));
+        if (port < 1 || port > 65535)
+        {
+            throw std::invalid_argument("port out of range");
+        }
+    }
+    catch (const std::exception &error)
+    {
+        std::cerr << "Could not configure API port: " << error.what() << '\n';
+        return 1;
+    }
+
 
     const auto databaseUrl = environmentValue("AROVI_DATABASE_URL");
     if (databaseUrl.empty())
@@ -238,6 +219,13 @@ int main()
         return 1;
     }
 
+    std::shared_ptr<InquiryRepository> inquiries;
+    std::shared_ptr<BoardRepository> board;
+    try
+    {
+        inquiries = std::make_shared<InquiryRepository>(databaseUrl);
+        board = std::make_shared<BoardRepository>(databaseUrl);
+
     std::shared_ptr<InquiryStore> inquiryStore;
     std::shared_ptr<BoardStore> boardStore;
     try
@@ -250,12 +238,27 @@ int main()
         std::cerr << "Could not initialize Supabase database: " << error.what() << '\n';
         return 1;
     }
+
     const bool secureCookie = environmentValue("AROVI_COOKIE_SECURE", "0") == "1";
     if (!adminAuth->configured())
     {
         LOG_WARN << "Admin authentication is disabled. Set AROVI_ADMIN_USERNAME and "
                     "AROVI_ADMIN_PASSWORD (15-256 characters) to enable it.";
     }
+
+    const bool secureCookie = environmentValue("AROVI_COOKIE_SECURE", "0") == "1";
+    auto authController = std::make_shared<AuthController>(adminAuth, secureCookie);
+    auto inquiryController = std::make_shared<InquiryController>(adminAuth, inquiries);
+    auto boardController = std::make_shared<BoardController>(adminAuth, board);
+    auto serviceController = std::make_shared<ServiceController>();
+    auto healthController = std::make_shared<HealthController>();
+
+    auto &app = drogon::app();
+    registerAuthRoutes(app, authController);
+    registerInquiryRoutes(app, inquiryController);
+    registerBoardRoutes(app, boardController);
+    registerServiceRoutes(app, *serviceController);
+    registerHealthRoutes(app, *healthController);
 
     auto &app = drogon::app();
 

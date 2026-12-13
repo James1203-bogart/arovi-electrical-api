@@ -26,12 +26,51 @@ find_path(AROVI_SQLITE_INCLUDE_DIR sqlite3.h REQUIRED)
 find_library(AROVI_SQLITE_LIBRARY NAMES sqlite3 REQUIRED)
 
 add_executable(arovi-api
+
+    src/Auth/AdminAuth.cc
+    src/Auth/AdminSession.cc
+    src/Base/Environment.cc
+    src/Base/HttpUtils.cc
+    src/Controller/AuthController.cc
+    src/Controller/BoardController.cc
+    src/Controller/HealthController.cc
+    src/Controller/InquiryController.cc
+    src/Controller/ServiceController.cc
+    src/main.cc
+    src/Repository/BoardRepository.cc
+    src/Repository/InquiryRepository.cc
+    src/Repository/PostgresConnection.cc
+    src/Route/AuthRoutes.cc
+    src/Route/BoardRoutes.cc
+    src/Route/HealthRoutes.cc
+    src/Route/InquiryRoutes.cc
+    src/Route/ServiceRoutes.cc
+
     src/admin_auth.cc
     src/board_store.cc
     src/environment.cc
     src/main.cc
     src/inquiry_store.cc
     src/postgres_connection.cc
+
+)
+target_include_directories(arovi-api PRIVATE src ${AROVI_POSTGRESQL_INCLUDE_DIR})
+target_link_libraries(arovi-api PRIVATE Drogon::Drogon OpenSSL::Crypto ${AROVI_POSTGRESQL_LIBRARY})
+
+
+add_executable(migrate-sqlite-to-supabase
+    src/Base/Environment.cc
+    src/Repository/MigrateSqliteToPostgres.cc
+    src/Repository/PostgresConnection.cc
+)
+target_include_directories(migrate-sqlite-to-supabase PRIVATE
+    src
+    ${AROVI_POSTGRESQL_INCLUDE_DIR}
+    ${AROVI_SQLITE_INCLUDE_DIR}
+)
+target_link_libraries(migrate-sqlite-to-supabase PRIVATE
+    ${AROVI_POSTGRESQL_LIBRARY}
+    ${AROVI_SQLITE_LIBRARY}
 )
 
 target_include_directories(arovi-api PRIVATE src ${AROVI_POSTGRESQL_INCLUDE_DIR})
@@ -45,6 +84,8 @@ add_executable(migrate-sqlite-to-supabase
 target_include_directories(migrate-sqlite-to-supabase PRIVATE src ${AROVI_POSTGRESQL_INCLUDE_DIR} ${AROVI_SQLITE_INCLUDE_DIR})
 target_link_libraries(migrate-sqlite-to-supabase PRIVATE ${AROVI_POSTGRESQL_LIBRARY} ${AROVI_SQLITE_LIBRARY})
 
+
 if(APPLE)
     target_compile_options(arovi-api PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(migrate-sqlite-to-supabase PRIVATE -Wall -Wextra -Wpedantic)
 endif()
